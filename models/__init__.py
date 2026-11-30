@@ -130,6 +130,60 @@ class BookingHistory(db.Model):
         }
 
 
+class DailyReport(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    report_date = db.Column(db.Date, nullable=False, index=True)
+    
+    # In-house FA section
+    inhouse_fa_data = db.Column(db.JSON, nullable=True)
+    
+    # Outsourcing FA section
+    outsourcing_fa_data = db.Column(db.JSON, nullable=True)
+    
+    # In-house FA list
+    inhouse_fa_list = db.Column(db.JSON, nullable=True)
+    
+    # Outsourcing FA list
+    outsourcing_fa_list = db.Column(db.JSON, nullable=True)
+    
+    # Metadata
+    created_by_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
+    
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+    
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "report_date": self.report_date.isoformat(),
+            "inhouse_fa_data": self.inhouse_fa_data,
+            "outsourcing_fa_data": self.outsourcing_fa_data,
+            "inhouse_fa_list": self.inhouse_fa_list,
+            "outsourcing_fa_list": self.outsourcing_fa_list,
+            "created_at": self.created_at.isoformat(),
+            "updated_at": self.updated_at.isoformat(),
+        }
+
+
+class DailyReportLog(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    daily_report_id = db.Column(db.Integer, db.ForeignKey("daily_report.id"), nullable=False)
+    action = db.Column(db.String(20), nullable=False)
+    changed_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    snapshot = db.Column(db.JSON, nullable=False)
+    
+    daily_report = db.relationship("DailyReport")
+    
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "action": self.action,
+            "changed_at": self.changed_at.isoformat(),
+            "snapshot": self.snapshot,
+        }
+
+
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))

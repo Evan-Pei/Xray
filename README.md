@@ -7,6 +7,12 @@ A Python-based tool booking and calendaring webpage for managing appointments an
 - **Dashboard** (`/dashboard`) — summary metrics for active machines, scheduled bookings, and pending requests
 - **狀態視窗 – Machine Status Panel** — live-style status view on the dashboard showing each machine as *online*, *maintenance*, or *offline*
 - **行事曆 – Schedule Calendar** (`/calendar`) — monthly calendar grid displaying all booked time-slots for X-ray resources
+- **日報 – Daily Report** (`/daily-report`) — FA daily report management with the following capabilities:
+  - **檢視 View** — select any date to retrieve and display the saved daily report
+  - **編輯 Edit** — modify report content including In-house FA, Outsourcing FA, and their associated lists
+  - **存檔 Save** — persist report data to the database with automatic change logging
+  - **產出日報 Export Daily** — export edited daily report content to Excel format
+  - **產出報表 Export Report** — generate loading reports by date range (supports weekly and monthly views)
 - **Admin Backend** (`/auth/login` -> `/admin/machines`) — authenticated machine record management with list/create/edit/delete/status toggle
 - Web-based interface with server-rendered HTML/CSS (no heavy frontend frameworks)
 

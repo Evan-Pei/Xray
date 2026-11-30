@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Daily Report</title>
+    <style>
+        :root { --bg: #f8fafc; --text: #0f172a; --border: #e2e8f0; --shadow: 0 4px 6px rgba(0,0,0,0.07); }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+        .header { background: #0f172a; color: #fff; padding: 20px; }
+        .header h1 { margin: 0; }
+        .header nav { margin-top: 12px; }
+        .header a { color: #93c5fd; text-decoration: none; margin-right: 16px; }
+        .header a:hover { color: #fff; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+        .toolbar { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 20px; display: flex; gap: 8px; flex-wrap: wrap; }
+        .toolbar button { padding: 8px 16px; border: 1px solid var(--border); border-radius: 4px; background: #fff; cursor: pointer; }
+        .toolbar button:hover { background: #f1f5f9; }
+        .toolbar button.primary { background: #2563eb; color: #fff; border: none; }
+        .toolbar button.primary:hover { background: #1d4ed8; }
+        .toolbar input { padding: 8px; border: 1px solid var(--border); border-radius: 4px; }
+        .section { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+        .section h2 { font-size: 16px; margin-bottom: 12px; color: #0f172a; border-bottom: 2px solid var(--border); padding-bottom: 8px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { padding: 8px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: #f1f5f9; font-weight: 600; }
+        input[type="text"], input[type="date"], select { width: 100%; padding: 6px; border: 1px solid var(--border); border-radius: 4px; }
+        .row-actions { display: flex; gap: 4px; }
+        .row-actions button { padding: 4px 8px; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Daily Report</h1>
+        <nav>
+            <a href="/">Home</a>
+            <a href="/dashboard">Dashboard</a>
+            <a href="/calendar">Calendar</a>
+            <a href="/auth/logout" style="float:right;">Logout</a>
+        </nav>
+    </div>
+    
+    <div class="container">
+        <div class="toolbar">
+            <input type="date" id="reportDate" />
+            <button onclick="loadReport()">檢視 View</button>
+            <button onclick="toggleEdit()" id="editBtn" class="primary">編輯 Edit</button>
+            <button onclick="saveReport()" id="saveBtn" style="display:none;" class="primary">存檔 Save</button>
+            <button onclick="exportDaily()" id="exportDailyBtn">產出日報 Export Daily</button>
+            <button onclick="showReportExportDialog()">產出報表 Export Report</button>
+        </div>
+        
+        <div id="reportContent"></div>
+    </div>
+    
+    <script>
+        let currentReport = null;
+        let isEditing = false;
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('reportDate').value = today;
+            loadReport();
+        });
+        
+        function loadReport() {
+            const date = document.getElementById('reportDate').value;
+            fetch(`/daily-report/api/view?date=${date}`)
+                .then(r => r.json())
+                .then(data => {
+                    currentReport = data;
+                    renderReport(data, false);
+                })
+                .catch(e => {
+                    // Report doesn't exist, create new
+                    currentReport = {
+                        report_date: date,
+                        inhouse_fa_data: [],
+                        outsourcing_fa_data: [],
+                        inhouse_fa_list: [],
+                        outsourcing_fa_list: []
+                    };
+                    renderReport(currentReport, false);
+                });
+            isEditing = false;
+            updateButtons();
+        }
+        
+        function renderReport(data, editable) {
+            let html = '';
+            
+            html += '<div class="section">';
+            html += '<h2>Inhouse FA</h2>';
+            html += '<table><tr><th>FA tool</th><th>Status</th><th>Event & Plan</th><th>Loading</th></tr>';
+            (data.inhouse_fa_data || []).forEach((row, idx) => {
+                if (editable) {
+                    html += `<tr><td><input type="text" value="${row.fa_tool || ''}" data-field="inhouse_fa_data.${idx}.fa_tool" /></td>`;
+                    html += `<td><input type="text" value="${row.status || ''}" data-field="inhouse_fa_data.${idx}.status" /></td>`;
+                    html += `<td><input type="text" value="${row.event_plan || ''}" data-field="inhouse_fa_data.${idx}.event_plan" /></td>`;
+                    html += `<td><input type="text" value="${row.loading || ''}" data-field="inhouse_fa_data.${idx}.loading" /></td>`;
+                    html += `<td><button onclick="deleteRow('inhouse_fa_data', ${idx})">Delete</button></td></tr>`;
+                } else {
+                    html += `<tr><td>${row.fa_tool || ''}</td><td>${row.status || ''}</td><td>${row.event_plan || ''}</td><td>${row.loading || ''}</td></tr>`;
+                }
+            });
+            html += '</table>';
+            if (editable) html += `<button onclick="addRow('inhouse_fa_data')">Add Row</button>`;
+            html += '</div>';
+            
+            html += '<div class="section">';
+            html += '<h2>In-house FA list (daily)</h2>';
+            html += '<table><tr><th>FA tool</th><th>Status</th><th>Completion Date</th><th>Purpose</th><th>User</th><th>Dept</th></tr>';
+            (data.inhouse_fa_list || []).forEach((row, idx) => {
+                if (editable) {
+                    html += `<tr><td><input type="text" value="${row.fa_tool || ''}" data-field="inhouse_fa_list.${idx}.fa_tool" /></td>`;
+                    html += `<td><input type="text" value="${row.status || ''}" data-field="inhouse_fa_list.${idx}.status" /></td>`;
+                    html += `<td><input type="text" value="${row.completion_date || ''}" data-field="inhouse_fa_list.${idx}.completion_date" /></td>`;
+                    html += `<td><input type="text" value="${row.purpose || ''}" data-field="inhouse_fa_list.${idx}.purpose" /></td>`;
+                    html += `<td><input type="text" value="${row.user || ''}" data-field="inhouse_fa_list.${idx}.user" /></td>`;
+                    html += `<td><input type="text" value="${row.dept || ''}" data-field="inhouse_fa_list.${idx}.dept" /></td>`;
+                    html += `<td><button onclick="deleteRow('inhouse_fa_list', ${idx})">Delete</button></td></tr>`;
+                } else {
+                    html += `<tr><td>${row.fa_tool || ''}</td><td>${row.status || ''}</td><td>${row.completion_date || ''}</td><td>${row.purpose || ''}</td><td>${row.user || ''}</td><td>${row.dept || ''}</td></tr>`;
+                }
+            });
+            html += '</table>';
+            if (editable) html += `<button onclick="addRow('inhouse_fa_list')">Add Row</button>`;
+            html += '</div>';
+            
+            html += '<div class="section">';
+            html += '<h2>Outsourcing FA</h2>';
+            html += '<table><tr><th>FA house</th><th>Ongoing FA cases</th><th>Completed FA cases (monthly)</th></tr>';
+            (data.outsourcing_fa_data || []).forEach((row, idx) => {
+                if (editable) {
+                    html += `<tr><td><input type="text" value="${row.fa_house || ''}" data-field="outsourcing_fa_data.${idx}.fa_house" /></td>`;
+                    html += `<td><input type="text" value="${row.ongoing || ''}" data-field="outsourcing_fa_data.${idx}.ongoing" /></td>`;
+                    html += `<td><input type="text" value="${row.completed || ''}" data-field="outsourcing_fa_data.${idx}.completed" /></td>`;
+                    html += `<td><button onclick="deleteRow('outsourcing_fa_data', ${idx})">Delete</button></td></tr>`;
+                } else {
+                    html += `<tr><td>${row.fa_house || ''}</td><td>${row.ongoing || ''}</td><td>${row.completed || ''}</td></tr>`;
+                }
+            });
+            html += '</table>';
+            if (editable) html += `<button onclick="addRow('outsourcing_fa_data')">Add Row</button>`;
+            html += '</div>';
+            
+            html += '<div class="section">';
+            html += '<h2>Outsourcing FA list (daily)</h2>';
+            html += '<table><tr><th>FA tool</th><th>Status</th><th>Completion Date</th><th>Purpose</th><th>User</th><th>Dept</th></tr>';
+            (data.outsourcing_fa_list || []).forEach((row, idx) => {
+                if (editable) {
+                    html += `<tr><td><input type="text" value="${row.fa_tool || ''}" data-field="outsourcing_fa_list.${idx}.fa_tool" /></td>`;
+                    html += `<td><input type="text" value="${row.status || ''}" data-field="outsourcing_fa_list.${idx}.status" /></td>`;
+                    html += `<td><input type="text" value="${row.completion_date || ''}" data-field="outsourcing_fa_list.${idx}.completion_date" /></td>`;
+                    html += `<td><input type="text" value="${row.purpose || ''}" data-field="outsourcing_fa_list.${idx}.purpose" /></td>`;
+                    html += `<td><input type="text" value="${row.user || ''}" data-field="outsourcing_fa_list.${idx}.user" /></td>`;
+                    html += `<td><input type="text" value="${row.dept || ''}" data-field="outsourcing_fa_list.${idx}.dept" /></td>`;
+                    html += `<td><button onclick="deleteRow('outsourcing_fa_list', ${idx})">Delete</button></td></tr>`;
+                } else {
+                    html += `<tr><td>${row.fa_tool || ''}</td><td>${row.status || ''}</td><td>${row.completion_date || ''}</td><td>${row.purpose || ''}</td><td>${row.user || ''}</td><td>${row.dept || ''}</td></tr>`;
+                }
+            });
+            html += '</table>';
+            if (editable) html += `<button onclick="addRow('outsourcing_fa_list')">Add Row</button>`;
+            html += '</div>';
+            
+            document.getElementById('reportContent').innerHTML = html;
+        }
+        
+        function toggleEdit() {
+            isEditing = !isEditing;
+            renderReport(currentReport, isEditing);
+            updateButtons();
+        }
+        
+        function updateButtons() {
+            document.getElementById('editBtn').style.display = isEditing ? 'none' : 'block';
+            document.getElementById('saveBtn').style.display = isEditing ? 'block' : 'none';
+        }
+        
+        function saveReport() {
+            const inputs = document.querySelectorAll('input[data-field]');
+            const updated = JSON.parse(JSON.stringify(currentReport));
+            
+            inputs.forEach(input => {
+                const path = input.getAttribute('data-field').split('.');
+                let obj = updated;
+                for (let i = 0; i < path.length - 1; i++) {
+                    obj = obj[path[i]];
+                }
+                obj[path[path.length - 1]] = input.value;
+            });
+            
+            fetch('/daily-report/api/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updated)
+            }).then(r => r.json()).then(data => {
+                currentReport = data;
+                isEditing = false;
+                renderReport(data, false);
+                updateButtons();
+                alert('Saved successfully!');
+            });
+        }
+        
+        function addRow(section) {
+            if (!currentReport[section]) currentReport[section] = [];
+            currentReport[section].push({});
+            renderReport(currentReport, isEditing);
+        }
+        
+        function deleteRow(section, idx) {
+            currentReport[section].splice(idx, 1);
+            renderReport(currentReport, isEditing);
+        }
+        
+        function exportDaily() {
+            fetch('/daily-report/api/export-daily', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(currentReport)
+            }).then(r => r.blob()).then(blob => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Daily_Report_${currentReport.report_date}.xlsx`;
+                a.click();
+            });
+        }
+        
+        function showReportExportDialog() {
+            const startDate = prompt('Start date (YYYY-MM-DD):');
+            if (!startDate) return;
+            const endDate = prompt('End date (YYYY-MM-DD):');
+            if (!endDate) return;
+            
+            fetch('/daily-report/api/export-report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ start_date: startDate, end_date: endDate })
+            }).then(r => r.blob()).then(blob => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Loading_Report_${startDate}_${endDate}.xlsx`;
+                a.click();
+            });
+        }
+    </script>
+</body>
+</html>
